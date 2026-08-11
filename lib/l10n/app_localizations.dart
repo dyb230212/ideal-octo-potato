@@ -42,6 +42,7 @@ class AppLocalizations {
   String get bookmarks => tr('bookmarks');
   String get addBookmark => tr('addBookmark');
   String get noBookmarks => tr('noBookmarks');
+  String get bookmarkAdded => tr('bookmarkAdded');
   String get fontSize => tr('fontSize');
   String get lineHeight => tr('lineHeight');
   String get paragraphSpacing => tr('paragraphSpacing');
@@ -155,6 +156,7 @@ class AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
     'bookmarks': '书签',
     'addBookmark': '添加书签',
     'noBookmarks': '暂无书签',
+    'bookmarkAdded': '已添加书签',
     'fontSize': '字体大小',
     'lineHeight': '行距',
     'paragraphSpacing': '段距',
@@ -250,6 +252,7 @@ class AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
     'bookmarks': 'Bookmarks',
     'addBookmark': 'Add bookmark',
     'noBookmarks': 'No bookmarks yet',
+    'bookmarkAdded': 'Bookmark added',
     'fontSize': 'Font size',
     'lineHeight': 'Line height',
     'paragraphSpacing': 'Paragraph spacing',

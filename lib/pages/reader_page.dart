@@ -453,7 +453,8 @@ class _ReaderPageState extends State<ReaderPage> {
                   style: const TextStyle(fontSize: 12),
                 ),
                 Text(
-                  _formatDuration(_sessionSeconds),
+                  '${l10n.thisSession} ${_formatDuration(_sessionSeconds)}'
+                  ' · ${l10n.readingTime} ${_formatDuration(_totalSeconds + _sessionSeconds)}',
                   style: const TextStyle(fontSize: 12),
                 ),
               ],
@@ -469,14 +470,20 @@ class _ReaderPageState extends State<ReaderPage> {
                   onPressed: () => _openToc(context, l10n),
                 ),
               IconButton(
-                icon: const Icon(Icons.bookmark_border),
-                tooltip: l10n.bookmarks,
-                onPressed: () => _openBookmarks(context, l10n),
-              ),
-              IconButton(
                 icon: const Icon(Icons.search),
                 tooltip: l10n.searchInBook,
                 onPressed: _isPdf ? null : () => _openSearch(context, l10n),
+              ),
+              if (!_isPdf)
+                IconButton(
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  tooltip: l10n.addBookmark,
+                  onPressed: () => _addBookmarkAtCurrent(context),
+                ),
+              IconButton(
+                icon: const Icon(Icons.bookmarks_outlined),
+                tooltip: l10n.bookmarks,
+                onPressed: () => _openBookmarks(context, l10n),
               ),
             ],
           ),
@@ -516,6 +523,36 @@ class _ReaderPageState extends State<ReaderPage> {
     ));
   }
 
+  Future<void> _addBookmarkAtCurrent(BuildContext context) async {
+    final content = _content;
+    if (content == null || content.chapters.isEmpty) return;
+    final l10n = AppLocalizations.of(context)!;
+    final chapterIndex =
+        _chapterIndex.clamp(0, content.chapters.length - 1);
+    final chapter = content.chapters[chapterIndex];
+    final text = BookContent.stripHtml(chapter.html)
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final snippet = text.length > 60 ? text.substring(0, 60) : text;
+    double position = 0;
+    if (_isScrollMode && _scrollController?.hasClients == true) {
+      final max = _scrollController!.position.maxScrollExtent;
+      position = max <= 0 ? 0 : _scrollController!.offset / max;
+    }
+    await AppDatabase.instance.insertBookmark(Bookmark(
+      bookId: widget.book.id!,
+      chapterIndex: chapterIndex,
+      position: position,
+      text: snippet.isEmpty ? chapter.title : snippet,
+      createdAt: DateTime.now().millisecondsSinceEpoch,
+    ));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(l10n.bookmarkAdded),
+      duration: const Duration(seconds: 1),
+    ));
+  }
+
   void _openBookmarks(BuildContext context, AppLocalizations l10n) {
     showModalBottomSheet<void>(
       context: context,
@@ -525,12 +562,30 @@ class _ReaderPageState extends State<ReaderPage> {
         book: widget.book,
         content: _content,
         currentChapter: _chapterIndex,
-        onJump: (chapterIndex) {
+        onJump: (mark) {
           Navigator.pop(context);
-          _goToChapter(chapterIndex);
+          _goToBookmark(mark);
         },
       ),
     );
+  }
+
+  void _goToBookmark(Bookmark mark) {
+    final content = _content;
+    if (content == null || content.chapters.isEmpty) return;
+    final idx = mark.chapterIndex.clamp(0, content.chapters.length - 1);
+    _goToChapter(idx);
+    if (_isScrollMode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController != null && _scrollController!.hasClients) {
+          final max = _scrollController!.position.maxScrollExtent;
+          if (max > 0) {
+            _scrollController!.jumpTo(
+                (mark.position * max).clamp(0.0, max));
+          }
+        }
+      });
+    }
   }
 
   String _formatDuration(int seconds) {
@@ -594,6 +649,17 @@ class _ChapterView extends StatelessWidget {
                   ? null
                   : settings.fontFamily,
             ),
+            onErrorBuilder: (context, element, error) {
+              return Text(
+                BookContent.stripHtml(chapter.html),
+                style: TextStyle(
+                  fontSize: settings.fontSize,
+                  height: settings.lineHeight,
+                  letterSpacing: settings.letterSpacing,
+                  color: textColor,
+                ),
+              );
+            },
             customWidgetBuilder: (element) {
               if (element.localName == 'img') {
                 final src = element.attributes['src'];
@@ -617,7 +683,7 @@ class _BookmarkSheet extends StatefulWidget {
   final Book book;
   final BookContent? content;
   final int currentChapter;
-  final ValueChanged<int> onJump;
+  final ValueChanged<Bookmark> onJump;
 
   const _BookmarkSheet({
     required this.book,
@@ -704,7 +770,7 @@ class _BookmarkSheetState extends State<_BookmarkSheet> {
                               maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text(mark.text,
                               maxLines: 2, overflow: TextOverflow.ellipsis),
-                          onTap: () => widget.onJump(mark.chapterIndex),
+                          onTap: () => widget.onJump(mark),
                           trailing: IconButton(
                             icon: const Icon(Icons.delete_outline),
                             onPressed: () async {

@@ -93,6 +93,14 @@ class AppDatabase {
     return Book.fromMap(rows.first);
   }
 
+  Future<Book?> getBookByTitleAndSize(String title, int fileSize) async {
+    final db = await database;
+    final rows = await db.query('books',
+        where: 'title = ? AND file_size = ?', whereArgs: [title, fileSize]);
+    if (rows.isEmpty) return null;
+    return Book.fromMap(rows.first);
+  }
+
   Future<int> updateBook(Book book) async {
     final db = await database;
     return db.update('books', book.toMap()..remove('id'),

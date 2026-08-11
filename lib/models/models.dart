@@ -24,7 +24,7 @@ enum BookFormat {
   }
 
   static BookFormat? fromExtension(String ext) {
-    switch (ext.toLowerCase()) {
+    switch (ext.replaceAll('.', '').toLowerCase()) {
       case 'pdf':
         return BookFormat.pdf;
       case 'txt':

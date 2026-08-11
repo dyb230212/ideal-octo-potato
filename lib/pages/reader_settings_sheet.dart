@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/app_settings_service.dart';
+import '../widgets/color_picker.dart';
 
 class ReaderSettingsSheet extends StatelessWidget {
   const ReaderSettingsSheet({super.key});
@@ -120,6 +121,26 @@ class ReaderSettingsSheet extends StatelessWidget {
                         ),
                       );
                     }),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Tooltip(
+                        message: l10n.customColor,
+                        child: IconButton(
+                          icon: const Icon(Icons.colorize),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () async {
+                            final color = await showCustomColorPicker(
+                              context,
+                              initial: Color(rs.backgroundColor),
+                            );
+                            if (color != null) {
+                              settings.updateReaderSettings(
+                                  rs.copyWith(backgroundColor: color.toARGB32()));
+                            }
+                          },
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),

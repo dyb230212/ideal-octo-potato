@@ -19,7 +19,7 @@ class EpubParser {
   static Future<BookContent> parseBytes(Uint8List bytes,
       {String? cacheDir}) async {
     final book = await EpubReader.readBook(bytes);
-    return _fromEpubBook(book, cacheDir: cacheDir);
+    return _fromEpubBook(book, BookFormat.epub, cacheDir: cacheDir);
   }
 
   /// 解析 MOBI/AZW3 文件：先经 kindle_unpack 转为 EPUB 再走统一流程。
@@ -34,10 +34,10 @@ class EpubParser {
     final book = KindleBook.fromBytes(bytes);
     final epubBytes = book.toEpub();
     final epub = await EpubReader.readBook(epubBytes);
-    return _fromEpubBook(epub, cacheDir: cacheDir);
+    return _fromEpubBook(epub, BookFormat.mobi, cacheDir: cacheDir);
   }
 
-  static Future<BookContent> _fromEpubBook(EpubBook book,
+  static Future<BookContent> _fromEpubBook(EpubBook book, BookFormat format,
       {String? cacheDir}) async {
     final chapters = <BookChapter>[];
 
@@ -100,7 +100,7 @@ class EpubParser {
     return BookContent(
       title: (book.Title ?? '').trim().isNotEmpty ? book.Title!.trim() : 'Untitled',
       author: book.Author ?? '',
-      format: BookFormat.epub,
+      format: format,
       coverBytes: coverBytes,
       chapters: chapters,
       images: images,

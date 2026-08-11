@@ -399,9 +399,37 @@ class _BookCard extends StatelessWidget {
                 backgroundColor: theme.colorScheme.surfaceContainerHighest,
               ),
             ),
+          const SizedBox(height: 3),
+          Row(
+            children: [
+              Icon(Icons.schedule,
+                  size: 11,
+                  color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 3),
+              Expanded(
+                child: Text(
+                  _formatDuration(item.progress?.totalSeconds ?? 0),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 11,
+                      color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
+  }
+
+  static String _formatDuration(int seconds) {
+    if (seconds <= 0) return '--';
+    final h = seconds ~/ 3600;
+    final m = (seconds % 3600) ~/ 60;
+    final s = seconds % 60;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return h > 0 ? '${two(h)}:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
   }
 
   void _showActions(BuildContext context) {

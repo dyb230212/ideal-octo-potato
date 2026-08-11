@@ -18,7 +18,14 @@ class BookService {
   final Map<int, BookContent> _contentCache = {};
   final Set<int> _parsing = {};
 
-  static const supportedExtensions = ['pdf', 'txt', 'epub', 'mobi', 'azw3'];
+  static const supportedExtensions = [
+    'pdf',
+    'txt',
+    'epub',
+    'mobi',
+    'azw3',
+    'azw',
+  ];
 
   Future<Directory> get _booksDir async {
     final base = await getApplicationDocumentsDirectory();
@@ -64,30 +71,38 @@ class BookService {
     final ext = p.extension(srcPath).toLowerCase().replaceFirst('.', '');
     if (!supportedExtensions.contains(ext)) return null;
 
-    final existing = await AppDatabase.instance.getBookByPath(srcPath);
-    if (existing != null) return existing;
-
     final fileName = p.basename(srcPath);
+    final title = p.basenameWithoutExtension(fileName);
+    final srcSize = await _safeFileSize(srcPath);
+
+    final byPath = await AppDatabase.instance.getBookByPath(srcPath);
+    if (byPath != null) return byPath;
+    final byDup =
+        await AppDatabase.instance.getBookByTitleAndSize(title, srcSize);
+    if (byDup != null) return byDup;
+
     final destDir = await _booksDir;
     final uniqueName =
         '${DateTime.now().millisecondsSinceEpoch}_${fileName.replaceAll(' ', '_')}';
     final destPath = p.join(destDir.path, uniqueName);
 
+    var copied = false;
     try {
       await File(srcPath).copy(destPath);
+      copied = true;
     } catch (e) {
       // SAF 临时路径可能已失效，尝试直接复制失败时记录但继续
       debugPrint('copy failed: $e');
     }
 
-    final title = p.basenameWithoutExtension(fileName);
+    final size = copied ? await _safeFileSize(destPath) : srcSize;
     final book = Book(
       title: title,
       author: '',
       format: BookFormat.fromExtension(ext) ?? BookFormat.epub,
-      filePath: destPath,
+      filePath: copied ? destPath : srcPath,
       coverPath: null,
-      fileSize: await _safeFileSize(destPath),
+      fileSize: size,
       importedAt: DateTime.now().millisecondsSinceEpoch,
     );
     return AppDatabase.instance.insertBook(book).then((id) => book.copyWith(id: id));

@@ -31,16 +31,39 @@ class TxtParser {
         bytes[2] == 0xBF) {
       return utf8.decode(bytes.sublist(3));
     }
-    final utf8Text = utf8.decode(bytes, allowMalformed: true);
-    final replacementCount =
-        utf8Text.replaceAll('\uFFFD', '').length * 10 < utf8Text.length;
-    if (!replacementCount) return utf8Text;
-    try {
-      return gbk.decode(bytes);
-    } catch (_) {
-      return utf8Text;
+    if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) {
+      return _decodeUtf16(bytes, 2);
     }
+    if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
+      return _decodeUtf16(bytes, 0);
+    }
+    try {
+      return utf8.decode(bytes);
+    } catch (_) {
+      // 非 UTF-8，尝试常见中文编码 GBK/GB2312
+    }
+    try {
+      return const GbkDecoder(allowMalformed: true).convert(bytes);
+    } catch (_) {
+      // 最后兜底：宽松 UTF-8
+    }
+    return utf8.decode(bytes, allowMalformed: true);
   }
+
+  static String _decodeUtf16(Uint8List bytes, int offset) {
+    try {
+      if (offset == 2) {
+        return String.fromCharCodes(
+            bytes.sublist(2).buffer.asUint16List().map((e) => e));
+      }
+      return String.fromCharCodes(
+          bytes.sublist(2).buffer.asUint16List().map(_swapEndian));
+    } catch (_) {}
+    return utf8.decode(bytes, allowMalformed: true);
+  }
+
+  static int _swapEndian(int v) =>
+      ((v & 0xFF) << 8) | ((v >> 8) & 0xFF);
 
   static String _extractTitle(String text) {
     final lines = text.split(RegExp(r'\r?\n')).map((e) => e.trim()).toList();
