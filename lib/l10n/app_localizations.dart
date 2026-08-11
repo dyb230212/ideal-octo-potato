@@ -60,8 +60,12 @@ class AppLocalizations {
   String get chinese => tr('chinese');
   String get english => tr('english');
   String get pageTurnMode => tr('pageTurnMode');
-  String get pageMode => tr('pageMode');
+  String get curlMode => tr('curlMode');
+  String get coverMode => tr('coverMode');
+  String get slideMode => tr('slideMode');
+  String get verticalMode => tr('verticalMode');
   String get scrollMode => tr('scrollMode');
+  String get noneMode => tr('noneMode');
   String get white => tr('white');
   String get sepia => tr('sepia');
   String get green => tr('green');
@@ -174,8 +178,12 @@ class AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
     'chinese': '中文',
     'english': 'English',
     'pageTurnMode': '翻页模式',
-    'pageMode': '仿真翻页',
-    'scrollMode': '滚动阅读',
+    'curlMode': '仿真',
+    'coverMode': '覆盖',
+    'slideMode': '平移',
+    'verticalMode': '上下',
+    'scrollMode': '滚动',
+    'noneMode': '无动画',
     'white': '纯白',
     'sepia': '米黄',
     'green': '护眼绿',
@@ -270,8 +278,12 @@ class AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
     'chinese': '中文',
     'english': 'English',
     'pageTurnMode': 'Page turn mode',
-    'pageMode': 'Curl page',
+    'curlMode': 'Curl',
+    'coverMode': 'Cover',
+    'slideMode': 'Slide',
+    'verticalMode': 'Vertical',
     'scrollMode': 'Scroll',
+    'noneMode': 'No animation',
     'white': 'White',
     'sepia': 'Sepia',
     'green': 'Eye-care',

@@ -6,7 +6,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum AppThemeMode { system, light, dark }
 
-enum PageTurnMode { page, scroll }
+enum PageTurnMode { curl, cover, slide, vertical, scroll, none }
+
+extension PageTurnModeX on PageTurnMode {
+  String get labelKey => switch (this) {
+        PageTurnMode.curl => 'curlMode',
+        PageTurnMode.cover => 'coverMode',
+        PageTurnMode.slide => 'slideMode',
+        PageTurnMode.vertical => 'verticalMode',
+        PageTurnMode.scroll => 'scrollMode',
+        PageTurnMode.none => 'noneMode',
+      };
+}
 
 class ReaderSettings {
   final double fontSize;
@@ -98,7 +109,7 @@ class AppSettingsService extends ChangeNotifier {
   AppThemeMode _themeMode = AppThemeMode.system;
   String _locale = 'zh';
   ReaderSettings _readerSettings = const ReaderSettings();
-  PageTurnMode _turnMode = PageTurnMode.page;
+  PageTurnMode _turnMode = PageTurnMode.slide;
 
   AppThemeMode get themeMode => _themeMode;
   String get locale => _locale;
@@ -124,9 +135,10 @@ class AppSettingsService extends ChangeNotifier {
     }
     final turn = prefs.getString(_keyTurnMode);
     if (turn != null) {
+      final stored = turn == 'page' ? 'slide' : turn;
       _turnMode = PageTurnMode.values.firstWhere(
-        (e) => e.name == turn,
-        orElse: () => PageTurnMode.page,
+        (e) => e.name == stored,
+        orElse: () => PageTurnMode.slide,
       );
     }
     notifyListeners();

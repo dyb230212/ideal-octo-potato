@@ -23,7 +23,8 @@ class ReaderPage extends StatefulWidget {
   State<ReaderPage> createState() => _ReaderPageState();
 }
 
-class _ReaderPageState extends State<ReaderPage> {
+class _ReaderPageState extends State<ReaderPage>
+    with SingleTickerProviderStateMixin {
   final _settings = AppSettingsService.instance;
 
   BookContent? _content;
@@ -44,9 +45,19 @@ class _ReaderPageState extends State<ReaderPage> {
   double _pdfProgress = 0;
   int _pdfPages = 0;
 
+  AnimationController? _turnController;
+  int? _turnTarget;
+
   bool get _isPdf => widget.book.format == BookFormat.pdf;
   bool get _isScrollMode =>
       !_isPdf && _settings.turnMode == PageTurnMode.scroll;
+  bool get _isVerticalMode =>
+      !_isPdf && _settings.turnMode == PageTurnMode.vertical;
+  bool get _isAnimatedTurn =>
+      !_isPdf &&
+      (_settings.turnMode == PageTurnMode.curl ||
+          _settings.turnMode == PageTurnMode.cover ||
+          _settings.turnMode == PageTurnMode.none);
 
   @override
   void initState() {
@@ -77,6 +88,8 @@ class _ReaderPageState extends State<ReaderPage> {
             initialPage: _chapterIndex, keepPage: true);
         _scrollController = ScrollController();
         _scrollController!.addListener(_onScroll);
+        _turnController =
+            AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
         if (progress != null && _isScrollMode) {
           _restoreScrollAfterBuild(progress.position);
         }
@@ -153,6 +166,7 @@ class _ReaderPageState extends State<ReaderPage> {
     _saveProgress();
     _pageController?.dispose();
     _scrollController?.dispose();
+    _turnController?.dispose();
     super.dispose();
   }
 
@@ -188,7 +202,11 @@ class _ReaderPageState extends State<ReaderPage> {
   }
 
   void _goToChapter(int index) {
-    setState(() => _chapterIndex = index);
+    _turnController?.stop();
+    setState(() {
+      _chapterIndex = index;
+      _turnTarget = null;
+    });
     _hideControls();
     if (_isScrollMode) {
       final content = _content;
@@ -263,15 +281,19 @@ class _ReaderPageState extends State<ReaderPage> {
     return AnimatedBuilder(
       animation: _settings,
       builder: (context, _) {
-        return _isScrollMode ? _buildScrollView() : _buildPageView();
+        if (_isScrollMode) return _buildScrollView();
+        if (_isVerticalMode) return _buildPageView(vertical: true);
+        if (_isAnimatedTurn) return _buildTurnContainer();
+        return _buildPageView();
       },
     );
   }
 
-  Widget _buildPageView() {
+  Widget _buildPageView({bool vertical = false}) {
     final chapters = _content!.chapters;
     return PageView.builder(
       controller: _pageController,
+      scrollDirection: vertical ? Axis.vertical : Axis.horizontal,
       itemCount: chapters.length,
       onPageChanged: (index) {
         _chapterIndex = index;
@@ -282,7 +304,8 @@ class _ReaderPageState extends State<ReaderPage> {
           onTap: _toggleControls,
           child: _ChapterView(
             chapter: chapters[index],
-            key: ValueKey('page-$index-${_settings.readerSettings.hashCode}'),
+            key: ValueKey(
+                'page-$index-${_settings.readerSettings.hashCode}-${_settings.turnMode.name}'),
           ),
         );
       },
@@ -306,6 +329,101 @@ class _ReaderPageState extends State<ReaderPage> {
         );
       },
     );
+  }
+
+  Widget _buildTurnContainer() {
+    final chapters = _content!.chapters;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _toggleControls,
+      onHorizontalDragEnd: (details) {
+        final v = details.primaryVelocity ?? 0;
+        if (v.abs() < 80) return;
+        _turnTo(v < 0 ? _chapterIndex + 1 : _chapterIndex - 1);
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _ChapterView(
+            chapter: chapters[_chapterIndex],
+            key: ValueKey(
+                'turn-${_chapterIndex}-${_settings.readerSettings.hashCode}-${_settings.turnMode.name}'),
+          ),
+          if (_turnTarget != null)
+            AnimatedBuilder(
+              animation: _turnController!,
+              builder: (context, _) => _buildTurnLayer(chapters),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTurnLayer(List<BookChapter> chapters) {
+    final target = _turnTarget!;
+    final mode = _settings.turnMode;
+    final bg = Color(_settings.readerSettings.backgroundColor);
+    final targetPage = _ChapterView(
+      chapter: chapters[target],
+      key: ValueKey('turnlayer-$target-${_settings.readerSettings.hashCode}'),
+    );
+    if (mode == PageTurnMode.none) return targetPage;
+    final t = Curves.easeOutCubic.transform(_turnController!.value);
+    final width = MediaQuery.of(context).size.width;
+    if (mode == PageTurnMode.cover) {
+      return ClipRect(
+        child: Container(
+          color: bg,
+          child: Transform.translate(
+            offset: Offset((1 - t) * width, 0),
+            child: targetPage,
+          ),
+        ),
+      );
+    }
+    return Transform.translate(
+      offset: Offset((1 - t) * width * 0.96, (1 - t) * 6),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: bg,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.3 * (1 - t)),
+              blurRadius: 18 * (1 - t) + 4,
+              offset: Offset(-8 * (1 - t), 2 * (1 - t)),
+            ),
+          ],
+        ),
+        child: Transform.rotate(
+          angle: (1 - t) * -0.05,
+          child: ClipRect(child: targetPage),
+        ),
+      ),
+    );
+  }
+
+  void _turnTo(int target) {
+    final content = _content;
+    if (content == null || content.chapters.isEmpty) return;
+    if (_turnController?.isAnimating == true) return;
+    target = target.clamp(0, content.chapters.length - 1);
+    if (target == _chapterIndex) return;
+    if (_settings.turnMode == PageTurnMode.none) {
+      setState(() => _chapterIndex = target);
+      _saveProgress();
+      return;
+    }
+    setState(() {
+      _turnTarget = target;
+    });
+    _turnController!.forward(from: 0).whenComplete(() {
+      if (!mounted) return;
+      setState(() {
+        _chapterIndex = target;
+        _turnTarget = null;
+      });
+      _saveProgress();
+    });
   }
 
   void _onScroll() {
@@ -357,15 +475,20 @@ class _ReaderPageState extends State<ReaderPage> {
     final progressText = _isPdf
         ? '${(_pdfProgress * 100).round()}%'
         : '${(_currentPercent * 100).round()}%';
-    return Container(
-      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.95),
-      child: Column(
-        children: [
-          _buildTopBar(context, l10n),
-          const Spacer(),
-          _buildBottomBar(context, l10n, progressText),
-        ],
-      ),
+    return Column(
+      children: [
+        _buildTopBar(context, l10n),
+        Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _hideControls,
+            child: ColoredBox(
+              color: Colors.black.withValues(alpha: 0.12),
+            ),
+          ),
+        ),
+        _buildBottomBar(context, l10n, progressText),
+      ],
     );
   }
 
@@ -415,11 +538,13 @@ class _ReaderPageState extends State<ReaderPage> {
           ),
           if (!_isPdf)
             IconButton(
-              icon: const Icon(Icons.dark_mode_outlined),
+              icon: const Icon(Icons.auto_stories_outlined),
               tooltip: l10n.pageTurnMode,
-              onPressed: () => _settings.setTurnMode(_isScrollMode
-                  ? PageTurnMode.page
-                  : PageTurnMode.scroll),
+              onPressed: () {
+                final modes = PageTurnMode.values;
+                final idx = modes.indexOf(_settings.turnMode);
+                _settings.setTurnMode(modes[(idx + 1) % modes.length]);
+              },
             ),
           IconButton(
             icon: const Icon(Icons.tune),

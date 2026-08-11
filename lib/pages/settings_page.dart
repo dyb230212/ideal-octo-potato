@@ -7,6 +7,15 @@ import '../widgets/color_picker.dart';
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
+  String _turnModeLabel(AppLocalizations l10n, PageTurnMode m) => switch (m) {
+        PageTurnMode.curl => l10n.curlMode,
+        PageTurnMode.cover => l10n.coverMode,
+        PageTurnMode.slide => l10n.slideMode,
+        PageTurnMode.vertical => l10n.verticalMode,
+        PageTurnMode.scroll => l10n.scrollMode,
+        PageTurnMode.none => l10n.noneMode,
+      };
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -158,16 +167,19 @@ class SettingsPage extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.auto_stories_outlined),
                 title: Text(l10n.pageTurnMode),
-                trailing: SegmentedButton<PageTurnMode>(
-                  segments: [
-                    ButtonSegment(
-                        value: PageTurnMode.page, label: Text(l10n.pageMode)),
-                    ButtonSegment(
-                        value: PageTurnMode.scroll,
-                        label: Text(l10n.scrollMode)),
+                trailing: DropdownButton<PageTurnMode>(
+                  value: settings.turnMode,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final m in PageTurnMode.values)
+                      DropdownMenuItem(
+                        value: m,
+                        child: Text(_turnModeLabel(l10n, m)),
+                      ),
                   ],
-                  selected: {settings.turnMode},
-                  onSelectionChanged: (s) => settings.setTurnMode(s.first),
+                  onChanged: (v) {
+                    if (v != null) settings.setTurnMode(v);
+                  },
                 ),
               ),
               const Divider(),
