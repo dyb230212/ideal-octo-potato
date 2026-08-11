@@ -33,6 +33,9 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Release APK built artifacts (committed intentionally)
+!light_reader-*.apk
+
 # Symbolication related
 app.*.symbols
 
