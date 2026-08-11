@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 浅色主题 -->
+    <color name="primary">#4A90D9</color>
+    <color name="on_primary">#FFFFFF</color>
+    <color name="primary_container">#D6E4F5</color>
+    <color name="on_primary_container">#1A365D</color>
+    
+    <color name="secondary">#6B7280</color>
+    <color name="on_secondary">#FFFFFF</color>
+    <color name="secondary_container">#E5E7EB</color>
+    <color name="on_secondary_container">#374151</color>
+    
+    <color name="tertiary">#10B981</color>
+    <color name="on_tertiary">#FFFFFF</color>
+    
+    <color name="error">#EF4444</color>
+    <color name="on_error">#FFFFFF</color>
+    
+    <color name="background">#F8FAFC</color>
+    <color name="on_background">#0F172A</color>
+    
+    <color name="surface">#FFFFFF</color>
+    <color name="on_surface">#0F172A</color>
+    <color name="surface_variant">#F1F5F9</color>
+    <color name="on_surface_variant">#475569</color>
+    
+    <color name="outline">#CBD5E1</color>
+    
+    <!-- 按钮颜色 -->
+    <color name="btn_number">#FFFFFF</color>
+    <color name="btn_operator">#4A90D9</color>
+    <color name="btn_function">#E8F0FE</color>
+    <color name="btn_equals">#10B981</color>
+</resources>

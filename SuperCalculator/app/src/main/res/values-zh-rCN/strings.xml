@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">超级计算器</string>
+    
+    <!-- 底部导航 -->
+    <string name="nav_basic">普通</string>
+    <string name="nav_scientific">科学</string>
+    <string name="nav_plot">绘图</string>
+    <string name="nav_equation">解方程</string>
+    <string name="nav_unit">单位换算</string>
+    <string name="nav_base">进制转换</string>
+    
+    <!-- 通用 -->
+    <string name="clear">清空</string>
+    <string name="backspace">退格</string>
+    <string name="equals">=</string>
+    <string name="settings">设置</string>
+    <string name="history">历史</string>
+    
+    <!-- 模式切换 -->
+    <string name="radian">弧度</string>
+    <string name="degree">角度</string>
+    <string name="dark_mode">深色模式</string>
+    <string name="light_mode">浅色模式</string>
+    <string name="language">语言</string>
+    
+    <!-- 单位换算 -->
+    <string name="select_category">选择类别</string>
+    <string name="from_unit">源单位</string>
+    <string name="to_unit">目标单位</string>
+    <string name="input_value">输入数值</string>
+    <string name="result">结果</string>
+    
+    <!-- 进制转换 -->
+    <string name="from_base">原进制</string>
+    <string name="to_base">目标进制</string>
+    
+    <!-- 解方程 -->
+    <string name="solve_equation">解方程</string>
+    <string name="equation_type">方程类型</string>
+    <string name="linear_one">一元一次方程</string>
+    <string name="quadratic">一元二次方程</string>
+    <string name="linear_two">二元一次方程组</string>
+    <string name="solve">求解</string>
+    <string name="solution">解</string>
+    
+    <!-- 函数绘图 -->
+    <string name="enter_function">输入函数 f(x)</string>
+    <string name="plot_graph">绘图</string>
+    <string name="clear_graph">清除</string>
+    <string name="zoom_in">放大</string>
+    <string name="zoom_out">缩小</string>
+    
+    <!-- 单位类别 -->
+    <string name="cat_time">时间</string>
+    <string name="cat_length">长度</string>
+    <string name="cat_area">面积</string>
+    <string name="cat_volume">体积</string>
+    <string name="cat_mass">质量</string>
+    <string name="cat_force">力</string>
+    <string name="cat_speed">速度</string>
+    <string name="cat_temperature">温度</string>
+    <string name="cat_pressure">压强</string>
+    <string name="cat_energy">能量</string>
+    <string name="cat_power">功率</string>
+    <string name="cat_angle">角度</string>
+    <string name="cat_current">电流</string>
+    <string name="cat_voltage">电压</string>
+    <string name="cat_resistance">电阻</string>
+    <string name="cat_data">数据存储</string>
+    <string name="cat_frequency">频率</string>
+    <string name="cat_luminance">亮度</string>
+</resources>

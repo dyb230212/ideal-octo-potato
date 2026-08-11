@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Super Calculator</string>
+    
+    <!-- 底部导航 -->
+    <string name="nav_basic">Basic</string>
+    <string name="nav_scientific">Scientific</string>
+    <string name="nav_plot">Plot</string>
+    <string name="nav_equation">Equation</string>
+    <string name="nav_unit">Unit</string>
+    <string name="nav_base">Base</string>
+    
+    <!-- 通用 -->
+    <string name="clear">AC</string>
+    <string name="backspace">DEL</string>
+    <string name="equals">=</string>
+    <string name="settings">Settings</string>
+    <string name="history">History</string>
+    
+    <!-- 模式切换 -->
+    <string name="radian">RAD</string>
+    <string name="degree">DEG</string>
+    <string name="dark_mode">Dark Mode</string>
+    <string name="light_mode">Light Mode</string>
+    <string name="language">Language</string>
+    
+    <!-- 单位换算 -->
+    <string name="select_category">Select Category</string>
+    <string name="from_unit">From</string>
+    <string name="to_unit">To</string>
+    <string name="input_value">Input Value</string>
+    <string name="result">Result</string>
+    
+    <!-- 进制转换 -->
+    <string name="from_base">From Base</string>
+    <string name="to_base">To Base</string>
+    
+    <!-- 解方程 -->
+    <string name="solve_equation">Solve Equation</string>
+    <string name="equation_type">Equation Type</string>
+    <string name="linear_one">Linear (1 variable)</string>
+    <string name="quadratic">Quadratic</string>
+    <string name="linear_two">Linear (2 variables)</string>
+    <string name="solve">Solve</string>
+    <string name="solution">Solution</string>
+    
+    <!-- 函数绘图 -->
+    <string name="enter_function">Enter function f(x)</string>
+    <string name="plot_graph">Plot</string>
+    <string name="clear_graph">Clear</string>
+    <string name="zoom_in">Zoom In</string>
+    <string name="zoom_out">Zoom Out</string>
+    
+    <!-- 单位类别 -->
+    <string name="cat_time">Time</string>
+    <string name="cat_length">Length</string>
+    <string name="cat_area">Area</string>
+    <string name="cat_volume">Volume</string>
+    <string name="cat_mass">Mass</string>
+    <string name="cat_force">Force</string>
+    <string name="cat_speed">Speed</string>
+    <string name="cat_temperature">Temperature</string>
+    <string name="cat_pressure">Pressure</string>
+    <string name="cat_energy">Energy</string>
+    <string name="cat_power">Power</string>
+    <string name="cat_angle">Angle</string>
+    <string name="cat_current">Electric Current</string>
+    <string name="cat_voltage">Voltage</string>
+    <string name="cat_resistance">Resistance</string>
+    <string name="cat_data">Data Storage</string>
+    <string name="cat_frequency">Frequency</string>
+    <string name="cat_luminance">Luminance</string>
+</resources>
