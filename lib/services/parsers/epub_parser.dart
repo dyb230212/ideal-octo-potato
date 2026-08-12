@@ -104,6 +104,7 @@ class EpubParser {
       coverBytes: coverBytes,
       chapters: chapters,
       images: images,
+      cacheDir: cacheDir ?? '',
     );
   }
 

@@ -91,6 +91,18 @@ class ReaderSettingsSheet extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(l10n.statusBar,
+                      style: const TextStyle(fontSize: 13)),
+                  subtitle: Text(l10n.statusBarHint,
+                      style: Theme.of(context).textTheme.bodySmall),
+                  value: rs.statusBarEnabled,
+                  onChanged: (v) => settings.updateReaderSettings(
+                      rs.copyWith(statusBarEnabled: v)),
+                ),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     const Icon(Icons.palette_outlined, size: 20),

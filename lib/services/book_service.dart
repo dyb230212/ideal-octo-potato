@@ -198,9 +198,20 @@ class BookService {
           book.format == BookFormat.mobi ||
           book.format == BookFormat.azw3;
       final cacheDir = isRich ? (await _epubCacheDirFor(id)).path : null;
-      final content = await BookParser.parseBytesFor(
+      var content = await BookParser.parseBytesFor(
           p.basename(book.filePath), bytes,
           cacheDir: cacheDir);
+      if (content.cacheDir.isEmpty && cacheDir != null) {
+        content = BookContent(
+          title: content.title,
+          author: content.author,
+          format: content.format,
+          coverBytes: content.coverBytes,
+          chapters: content.chapters,
+          images: content.images,
+          cacheDir: cacheDir,
+        );
+      }
       _contentCache[id] = content;
       await _updateMeta(book, content);
       return content;

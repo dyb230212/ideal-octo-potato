@@ -82,7 +82,11 @@ class TxtParser {
         .toList();
 
     final chapterRegex = RegExp(
-        r'^\s*(第[零〇一二三四五六七八九十百千万0-9]+[章节卷回部集].*|(Chapter|CHAPTER)\s+[0-9IVX]+.*|(序章|序言|楔子|前言|后记|尾声|番外).*)\s*$');
+        r'^\s*(第[零〇一二三四五六七八九十百千万两0-9０-９]{1,8}[章节卷回部集篇幕].*'
+        r'|(([0-9０-９]{1,4}|[一二三四五六七八九十]{1,4})[、.．]\s*\S)'
+        r'|(Chapter|CHAPTER|CHAP|Part|Section|Book|Volume)\s+([0-9]{1,4}|[IVXLCivxlc]{1,6}|[A-Za-z]+).*'
+        r'|(序章|序言|序|楔子|引子|前言|卷首|引|后记|尾声|终章|完结感言|番外|外传|附?录))'
+        r'\s*$');
 
     final chapters = <BookChapter>[];
     var currentTitle = title;

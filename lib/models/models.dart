@@ -206,6 +206,49 @@ class BookChapter {
   });
 }
 
+enum ContentBlockType { title, heading, paragraph, quote, image, spacer }
+
+/// 分页渲染的一个内容块：文本或图片。
+class ContentBlock {
+  final ContentBlockType type;
+  final String text;
+  final String? imagePath;
+  final double? imageAspect;
+  final int headingLevel;
+
+  const ContentBlock({
+    required this.type,
+    this.text = '',
+    this.imagePath,
+    this.imageAspect,
+    this.headingLevel = 0,
+  });
+
+  ContentBlock copyWith({String? text}) => ContentBlock(
+        type: type,
+        text: text ?? this.text,
+        imagePath: imagePath,
+        imageAspect: imageAspect,
+        headingLevel: headingLevel,
+      );
+}
+
+/// 一"页"的内容：属于某个章节的若干块，总高度不超过一屏。
+class BookPage {
+  final int chapterIndex;
+  final List<ContentBlock> blocks;
+
+  const BookPage({required this.chapterIndex, required this.blocks});
+}
+
+/// 全书分页结果。
+class PaginationResult {
+  final List<BookPage> pages;
+  final List<int> chapterStartPage;
+
+  const PaginationResult({required this.pages, required this.chapterStartPage});
+}
+
 class BookContent {
   final String title;
   final String author;
@@ -213,6 +256,7 @@ class BookContent {
   final Uint8List? coverBytes;
   final List<BookChapter> chapters;
   final Map<String, Uint8List> images;
+  final String cacheDir;
 
   const BookContent({
     required this.title,
@@ -221,6 +265,7 @@ class BookContent {
     this.coverBytes,
     required this.chapters,
     this.images = const {},
+    this.cacheDir = '',
   });
 
   String get plainText {

@@ -28,6 +28,7 @@ class ReaderSettings {
   final double marginV;
   final int backgroundColor;
   final String fontFamily;
+  final bool statusBarEnabled;
 
   const ReaderSettings({
     this.fontSize = 18,
@@ -38,6 +39,7 @@ class ReaderSettings {
     this.marginV = 24,
     this.backgroundColor = 0xFFFFFFFF,
     this.fontFamily = 'system',
+    this.statusBarEnabled = true,
   });
 
   ReaderSettings copyWith({
@@ -49,6 +51,7 @@ class ReaderSettings {
     double? marginV,
     int? backgroundColor,
     String? fontFamily,
+    bool? statusBarEnabled,
   }) {
     return ReaderSettings(
       fontSize: fontSize ?? this.fontSize,
@@ -59,6 +62,7 @@ class ReaderSettings {
       marginV: marginV ?? this.marginV,
       backgroundColor: backgroundColor ?? this.backgroundColor,
       fontFamily: fontFamily ?? this.fontFamily,
+      statusBarEnabled: statusBarEnabled ?? this.statusBarEnabled,
     );
   }
 
@@ -72,6 +76,7 @@ class ReaderSettings {
       'marginV': marginV,
       'backgroundColor': backgroundColor,
       'fontFamily': fontFamily,
+      'statusBarEnabled': statusBarEnabled,
     };
   }
 
@@ -85,6 +90,7 @@ class ReaderSettings {
       marginV: (json['marginV'] as num?)?.toDouble() ?? 24,
       backgroundColor: (json['backgroundColor'] as num?)?.toInt() ?? 0xFFFFFFFF,
       fontFamily: (json['fontFamily'] as String?) ?? 'system',
+      statusBarEnabled: (json['statusBarEnabled'] as bool?) ?? true,
     );
   }
 

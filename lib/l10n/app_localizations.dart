@@ -66,6 +66,8 @@ class AppLocalizations {
   String get verticalMode => tr('verticalMode');
   String get scrollMode => tr('scrollMode');
   String get noneMode => tr('noneMode');
+  String get statusBar => tr('statusBar');
+  String get statusBarHint => tr('statusBarHint');
   String get white => tr('white');
   String get sepia => tr('sepia');
   String get green => tr('green');
@@ -184,6 +186,8 @@ class AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
     'verticalMode': '上下',
     'scrollMode': '滚动',
     'noneMode': '无动画',
+    'statusBar': '状态栏',
+    'statusBarHint': '显示时间、电量与页码',
     'white': '纯白',
     'sepia': '米黄',
     'green': '护眼绿',
@@ -284,6 +288,8 @@ class AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
     'verticalMode': 'Vertical',
     'scrollMode': 'Scroll',
     'noneMode': 'No animation',
+    'statusBar': 'Status bar',
+    'statusBarHint': 'Show time, battery and page count',
     'white': 'White',
     'sepia': 'Sepia',
     'green': 'Eye-care',
