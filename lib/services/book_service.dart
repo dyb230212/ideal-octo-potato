@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -198,9 +199,11 @@ class BookService {
           book.format == BookFormat.mobi ||
           book.format == BookFormat.azw3;
       final cacheDir = isRich ? (await _epubCacheDirFor(id)).path : null;
-      var content = await BookParser.parseBytesFor(
-          p.basename(book.filePath), bytes,
-          cacheDir: cacheDir);
+      final fileName = p.basename(book.filePath);
+      final parseArgs = (fileName, bytes, cacheDir);
+      var content = await Isolate.run(
+          () => BookParser.parseBytesFor(parseArgs.$1, parseArgs.$2,
+              cacheDir: parseArgs.$3));
       if (content.cacheDir.isEmpty && cacheDir != null) {
         content = BookContent(
           title: content.title,

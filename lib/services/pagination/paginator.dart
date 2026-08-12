@@ -72,15 +72,16 @@ Future<PaginationResult> paginateBook(
   PageLayout layout, {
   void Function(int done, int total)? onProgress,
 }) async {
-  final parser = HtmlBlockParser(cacheDir: layout.imageCacheDir);
   final allPages = <BookPage>[];
   final chapterStart = <int>[];
-  for (var ci = 0; ci < chapters.length; ci++) {
-    final chapter = chapters[ci];
-    chapterStart.add(allPages.length);
-    final blocks = parser.parse(chapter.html);
-    allPages.addAll(_paginateChapter(ci, blocks, layout));
-    onProgress?.call(ci + 1, chapters.length);
+  var start = 0;
+  while (start < chapters.length) {
+    final batch = await paginateBatch(chapters, layout,
+        startChapter: start, chapterStartOffset: allPages.length);
+    allPages.addAll(batch.pages);
+    chapterStart.addAll(batch.chapterStartPage);
+    start = batch.nextChapter;
+    onProgress?.call(start, chapters.length);
     await Future<void>.delayed(Duration.zero);
   }
   if (allPages.isEmpty) {
@@ -93,8 +94,64 @@ Future<PaginationResult> paginateBook(
   return PaginationResult(pages: allPages, chapterStartPage: chapterStart);
 }
 
-List<BookPage> _paginateChapter(
-    int chapterIndex, List<ContentBlock> blocks, PageLayout layout) {
+/// 单批分页结果。用于流式分页：调用方逐批处理并合并，首屏可提前渲染。
+class PaginationBatch {
+  /// 本批新增页面。
+  final List<BookPage> pages;
+
+  /// 本批章节的起始页索引（全书累计）。
+  final List<int> chapterStartPage;
+
+  /// 下一批起始章节索引。
+  final int nextChapter;
+
+  /// 是否已处理完全部章节。
+  final bool done;
+
+  const PaginationBatch({
+    required this.pages,
+    required this.chapterStartPage,
+    required this.nextChapter,
+    required this.done,
+  });
+}
+
+/// 从 [startChapter] 开始分页 [batchSize] 章。HTML→blocks 解析与 TextPainter
+/// 测量均逐章处理，每章让出一次事件循环；调用方据此实现流式/增量分页。
+Future<PaginationBatch> paginateBatch(
+  List<BookChapter> chapters,
+  PageLayout layout, {
+  required int startChapter,
+  required int chapterStartOffset,
+  int batchSize = 2,
+}) async {
+  final parser = HtmlBlockParser(cacheDir: layout.imageCacheDir);
+  final pages = <BookPage>[];
+  final chapterStart = <int>[];
+  final end = (startChapter + batchSize).clamp(0, chapters.length);
+  for (var ci = startChapter; ci < end; ci++) {
+    chapterStart.add(chapterStartOffset + pages.length);
+    final blocks = parser.parse(chapters[ci].html);
+    pages.addAll(await _paginateChapter(ci, blocks, layout));
+  }
+  if (end >= chapters.length && pages.isEmpty) {
+    pages.add(BookPage(
+      chapterIndex: 0,
+      blocks: const [ContentBlock(type: ContentBlockType.paragraph, text: '')],
+    ));
+    chapterStart.add(chapterStartOffset);
+  }
+  return PaginationBatch(
+    pages: pages,
+    chapterStartPage: chapterStart,
+    nextChapter: end,
+    done: end >= chapters.length,
+  );
+}
+
+/// 分页一章，每产生一页让出一次事件循环，保证大章节不长时间阻塞 UI。
+Future<List<BookPage>> _paginateChapter(
+    int chapterIndex, List<ContentBlock> blocks, PageLayout layout) async {
   final pages = <BookPage>[];
   var current = <ContentBlock>[];
   var used = 0.0;
@@ -117,6 +174,7 @@ List<BookPage> _paginateChapter(
       }
       current.add(block);
       used += h + layout.paragraphGap;
+      await Future<void>.delayed(Duration.zero);
       continue;
     }
 
@@ -136,6 +194,7 @@ List<BookPage> _paginateChapter(
       used += _measureHeight(fitted, style, layout.width) + layout.paragraphGap;
       rest = rest.substring(fitLen);
       if (rest.isNotEmpty) flush();
+      await Future<void>.delayed(Duration.zero);
     }
   }
   flush();

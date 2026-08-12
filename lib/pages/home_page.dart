@@ -21,11 +21,82 @@ class _HomePageState extends State<HomePage> {
   List<BookWithMeta> _books = [];
   bool _loading = true;
   bool _importing = false;
+  bool _selectionMode = false;
+  final Set<int> _selectedIds = {};
 
   @override
   void initState() {
     super.initState();
     _loadBooks();
+  }
+
+  void _toggleSelection(int id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _exitSelection() {
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelectAll() {
+    final visible = _visibleBooks.map((e) => e.book.id!).toSet();
+    setState(() {
+      if (_selectedIds.containsAll(visible) && visible.isNotEmpty) {
+        _selectedIds.removeAll(visible);
+      } else {
+        _selectedIds.addAll(visible);
+      }
+    });
+  }
+
+  Future<void> _favoriteSelected(bool favorite) async {
+    final ids = List<int>.from(_selectedIds);
+    for (final id in ids) {
+      await AppDatabase.instance.setFavorite(id, favorite);
+    }
+    _exitSelection();
+    await _loadBooks();
+  }
+
+  Future<void> _deleteSelected() async {
+    final l10n = AppLocalizations.of(context)!;
+    final ids = List<int>.from(_selectedIds);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.confirm),
+        content: Text(l10n.deleteSelectedConfirm.replaceAll('%count%', '${ids.length}')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final toDelete = _books
+        .where((e) => ids.contains(e.book.id))
+        .map((e) => e.book)
+        .toList();
+    for (final book in toDelete) {
+      await BookService.instance.deleteBook(book);
+    }
+    _exitSelection();
+    await _loadBooks();
   }
 
   Future<void> _loadBooks() async {
@@ -173,7 +244,7 @@ class _HomePageState extends State<HomePage> {
           const SettingsPage(),
         ],
       ),
-      floatingActionButton: _tabIndex == 0
+      floatingActionButton: _tabIndex == 0 && !_selectionMode
           ? FloatingActionButton.extended(
               onPressed: _importing ? null : _showImportSheet,
               icon: _importing
@@ -208,17 +279,43 @@ class _HomePageState extends State<HomePage> {
     return Column(
       children: [
         AppBar(
-          title: Text(l10n.appName),
+          title: Text(_selectionMode
+              ? l10n.selected.replaceAll('%count%', '${_selectedIds.length}')
+              : l10n.appName),
+          leading: _selectionMode
+              ? IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: _exitSelection,
+                )
+              : null,
           actions: [
-            if (_books.isNotEmpty)
+            if (_selectionMode)
+              IconButton(
+                icon: Icon(_selectedIds.length == _visibleBooks.length &&
+                        _visibleBooks.isNotEmpty
+                    ? Icons.deselect
+                    : Icons.select_all),
+                tooltip: _selectedIds.length == _visibleBooks.length &&
+                        _visibleBooks.isNotEmpty
+                    ? l10n.deselectAll
+                    : l10n.selectAll,
+                onPressed: _toggleSelectAll,
+              )
+            else if (_books.isNotEmpty) ...[
+              IconButton(
+                icon: const Icon(Icons.select_all),
+                tooltip: l10n.select,
+                onPressed: () => setState(() => _selectionMode = true),
+              ),
               IconButton(
                 icon: const Icon(Icons.sort),
                 tooltip: l10n.sortBy,
                 onPressed: _showSortDialog,
               ),
+            ],
           ],
         ),
-        if (_books.isNotEmpty)
+        if (_books.isNotEmpty && !_selectionMode)
           SizedBox(
             height: 44,
             child: TabBar(
@@ -242,7 +339,32 @@ class _HomePageState extends State<HomePage> {
                   ? _EmptyLibrary(l10n: l10n)
                   : _buildGrid(l10n),
         ),
+        if (_selectionMode) _buildSelectionBar(l10n),
       ],
+    );
+  }
+
+  Widget _buildSelectionBar(AppLocalizations l10n) {
+    final hasFav = _books
+        .any((e) => _selectedIds.contains(e.book.id) && e.book.favorite);
+    return Container(
+      padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).padding.bottom),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          TextButton.icon(
+            icon: const Icon(Icons.favorite_border),
+            label: Text(hasFav ? l10n.removeFromFavorites : l10n.addToFavorites),
+            onPressed: () => _favoriteSelected(!hasFav),
+          ),
+          TextButton.icon(
+            icon: const Icon(Icons.delete_outline),
+            label: Text(l10n.deleteSelected),
+            onPressed: _selectedIds.isEmpty ? null : _deleteSelected,
+          ),
+        ],
+      ),
     );
   }
 
@@ -259,9 +381,28 @@ class _HomePageState extends State<HomePage> {
       itemCount: books.length,
       itemBuilder: (context, index) {
         final item = books[index];
+        final selected = _selectedIds.contains(item.book.id);
         return _BookCard(
           item: item,
-          onTap: () => _openBook(item.book),
+          selected: selected,
+          selectionMode: _selectionMode,
+          onTap: () {
+            if (_selectionMode) {
+              _toggleSelection(item.book.id!);
+            } else {
+              _openBook(item.book);
+            }
+          },
+          onLongPress: () {
+            if (!_selectionMode) {
+              setState(() {
+                _selectionMode = true;
+                _selectedIds.add(item.book.id!);
+              });
+            } else {
+              _toggleSelection(item.book.id!);
+            }
+          },
           onRefresh: _loadBooks,
         );
       },
@@ -336,12 +477,18 @@ class _EmptyLibrary extends StatelessWidget {
 
 class _BookCard extends StatelessWidget {
   final BookWithMeta item;
+  final bool selected;
+  final bool selectionMode;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
   final VoidCallback onRefresh;
 
   const _BookCard({
     required this.item,
+    this.selected = false,
+    this.selectionMode = false,
     required this.onTap,
+    required this.onLongPress,
     required this.onRefresh,
   });
 
@@ -352,7 +499,7 @@ class _BookCard extends StatelessWidget {
     final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
-      onLongPress: () => _showActions(context),
+      onLongPress: onLongPress,
       borderRadius: BorderRadius.circular(10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,15 +507,44 @@ class _BookCard extends StatelessWidget {
           Stack(
             children: [
               BookCover(book: book, width: double.infinity, height: 150),
-              Positioned(
-                top: 6,
-                right: 6,
-                child: book.favorite
-                    ? Icon(Icons.favorite,
-                        size: 20,
-                        color: theme.colorScheme.errorContainer)
-                    : const SizedBox.shrink(),
-              ),
+              if (selectionMode)
+                Positioned(
+                  top: 6,
+                  left: 6,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black45,
+                      shape: BoxShape.circle,
+                    ),
+                    padding: const EdgeInsets.all(2),
+                    child: Icon(
+                      selected
+                          ? Icons.check_circle
+                          : Icons.circle_outlined,
+                      size: 20,
+                      color: selected ? Colors.white : Colors.white70,
+                    ),
+                  ),
+                )
+              else
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: book.favorite
+                      ? Icon(Icons.favorite,
+                          size: 20,
+                          color: theme.colorScheme.errorContainer)
+                      : const SizedBox.shrink(),
+                ),
+              if (selectionMode && selected)
+                Positioned.fill(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 6),
@@ -430,63 +606,5 @@ class _BookCard extends StatelessWidget {
     final s = seconds % 60;
     String two(int v) => v.toString().padLeft(2, '0');
     return h > 0 ? '${two(h)}:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
-  }
-
-  void _showActions(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final book = item.book;
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(book.format.name.toUpperCase()),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: Icon(book.favorite ? Icons.favorite : Icons.favorite_border),
-              title: Text(book.favorite ? l10n.favorites : l10n.favorite),
-              onTap: () async {
-                Navigator.pop(context);
-                await AppDatabase.instance
-                    .setFavorite(book.id!, !book.favorite);
-                if (context.mounted) onRefresh();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: Text(l10n.delete),
-              onTap: () async {
-                Navigator.pop(context);
-                final confirmed = await showDialog<bool>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text(l10n.confirm),
-                    content: Text(l10n.deleteBookConfirm),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: Text(l10n.cancel),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: Text(l10n.delete),
-                      ),
-                    ],
-                  ),
-                );
-                if (confirmed == true) {
-                  await BookService.instance.deleteBook(book);
-                  if (context.mounted) onRefresh();
-                }
-              },
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

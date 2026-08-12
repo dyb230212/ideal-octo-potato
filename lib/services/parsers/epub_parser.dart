@@ -110,37 +110,61 @@ class EpubParser {
 
   static Future<String> _rewriteImages(
       String html, Map<String, Uint8List> images, String imgDir) async {
-    final srcPattern = RegExp(r'''<img([^>]*)src=["']([^"']+)["']([^>]*)>''');
+    final imgTag = RegExp(r'<img\b([^>]*)>', caseSensitive: false);
+    final imageTag = RegExp(r'<image\b([^>]*)>', caseSensitive: false);
     final replacements = <String, String>{};
 
-    for (final match in srcPattern.allMatches(html)) {
-      final src = match.group(2)!;
-      if (src.startsWith('http') || src.startsWith('data:')) continue;
-      if (replacements.containsKey(src)) continue;
-      var key = src;
-      if (!images.containsKey(key)) {
-        final base = p.basename(src);
-        final matched = images.keys.where((k) => p.basename(k) == base).toList();
-        if (matched.isEmpty) continue;
-        key = matched.first;
-      }
-      final bytes = images[key]!;
-      final ext = p.extension(key).isEmpty ? '.img' : p.extension(key);
-      final safeName =
-          '${bytes.hashCode.toRadixString(16)}_${p.basenameWithoutExtension(key)}$ext';
-      final target = p.join(imgDir, safeName);
-      final file = File(target);
-      if (!file.existsSync()) {
-        await file.writeAsBytes(bytes);
-      }
-      replacements[src] = 'local://$target';
+    String? attr(String attrs, String name) {
+      final m = RegExp(
+        '${RegExp.escape(name)}\\s*=\\s*("([^"]*)"|\'([^\']*)\'|[^\\s>]+)',
+        caseSensitive: false,
+      ).firstMatch(attrs);
+      if (m == null) return null;
+      return m.group(2) ?? m.group(3) ?? m.group(1);
     }
+
+    void collect(RegExp pattern, String attrName) {
+      for (final match in pattern.allMatches(html)) {
+        final src = attr(match.group(1)!, attrName);
+        if (src == null || src.startsWith('http') || src.startsWith('data:')) {
+          continue;
+        }
+        if (replacements.containsKey(src)) continue;
+        var key = src;
+        if (!images.containsKey(key)) {
+          final base = p.basename(src);
+          final matched =
+              images.keys.where((k) => p.basename(k) == base).toList();
+          if (matched.isEmpty) continue;
+          key = matched.first;
+        }
+        final bytes = images[key]!;
+        final ext = p.extension(key).isEmpty ? '.img' : p.extension(key);
+        final safeName =
+            '${bytes.hashCode.toRadixString(16)}_${p.basenameWithoutExtension(key)}$ext';
+        final target = p.join(imgDir, safeName);
+        final file = File(target);
+        if (!file.existsSync()) {
+          file.writeAsBytesSync(bytes);
+        }
+        replacements[src] = 'local://$target';
+      }
+    }
+
+    collect(imgTag, 'src');
+    collect(imageTag, 'href');
+    collect(imageTag, 'xlink:href');
+    collect(imageTag, 'src');
 
     var result = html;
     replacements.forEach((from, to) {
       result = result
           .replaceAll('src="$from"', 'src="$to"')
-          .replaceAll("src='$from'", "src='$to'");
+          .replaceAll("src='$from'", "src='$to'")
+          .replaceAll('href="$from"', 'href="$to"')
+          .replaceAll("href='$from'", "href='$to'")
+          .replaceAll('xlink:href="$from"', 'xlink:href="$to"')
+          .replaceAll("xlink:href='$from'", "xlink:href='$to'");
     });
     return result;
   }

@@ -37,7 +37,8 @@ class HtmlBlockParser {
       buffer.clear();
     }
 
-    final tagPattern = RegExp(r'<(/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>');
+    final tagPattern =
+        RegExp(r'<(/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>', caseSensitive: false);
     var pos = 0;
     for (final m in tagPattern.allMatches(html)) {
       if (m.start > pos) buffer.write(html.substring(pos, m.start));
@@ -48,9 +49,17 @@ class HtmlBlockParser {
 
       if (tag == 'img' && !isClose) {
         flush();
-        final src = RegExp(r'''src=["']([^"']+)["']''')
-            .firstMatch(attrs)
-            ?.group(1);
+        final src = _attrValue(attrs, 'src');
+        if (src != null) {
+          final block = _makeImageBlock(src, cacheDir, images);
+          if (block != null) blocks.add(block);
+        }
+      } else if (tag == 'image' && !isClose) {
+        // SVG <image> 标签：href / xlink:href 优先，其次 src。
+        flush();
+        final src = _attrValue(attrs, 'href') ??
+            _attrValue(attrs, 'xlink:href') ??
+            _attrValue(attrs, 'src');
         if (src != null) {
           final block = _makeImageBlock(src, cacheDir, images);
           if (block != null) blocks.add(block);
@@ -91,6 +100,19 @@ class HtmlBlockParser {
       final candidate = p.join(cacheDir, 'images', p.basename(src));
       if (File(candidate).existsSync()) path = candidate;
     }
+    if (path == null && cacheDir.isNotEmpty) {
+      // 兜底：在缓存目录中按文件名匹配。
+      final base = p.basename(src);
+      final imgDir = Directory(p.join(cacheDir, 'images'));
+      if (imgDir.existsSync()) {
+        for (final f in imgDir.listSync()) {
+          if (f is File && p.basename(f.path) == base) {
+            path = f.path;
+            break;
+          }
+        }
+      }
+    }
 
     double? aspect;
     if (path != null && File(path).existsSync()) {
@@ -102,7 +124,7 @@ class HtmlBlockParser {
       } catch (_) {}
     }
     if (aspect == null) {
-      final bytes = images[src];
+      final bytes = _imageBytesFor(src, images);
       if (bytes != null) {
         try {
           final decoded = img.decodeImage(bytes);
@@ -119,6 +141,30 @@ class HtmlBlockParser {
       imagePath: path,
       imageAspect: aspect ?? 1.0,
     );
+  }
+
+  /// 从 images 映射中查找 [src] 对应的字节：先精确匹配，再按 basename 匹配。
+  static Uint8List? _imageBytesFor(
+      String src, Map<String, Uint8List> images) {
+    if (images.isEmpty) return null;
+    final direct = images[src];
+    if (direct != null) return direct;
+    final base = p.basename(src).toLowerCase();
+    for (final entry in images.entries) {
+      if (p.basename(entry.key).toLowerCase() == base) return entry.value;
+    }
+    return null;
+  }
+
+  /// 从标签属性字符串中提取 [name] 的值（支持 src/href/xlink:href，大小写不敏感）。
+  static String? _attrValue(String attrs, String name) {
+    final escaped = RegExp.escape(name);
+    final m = RegExp(
+      '$escaped\\s*=\\s*("([^"]*)"|\'([^\']*)\'|[^\\s>]+)',
+      caseSensitive: false,
+    ).firstMatch(attrs);
+    if (m == null) return null;
+    return m.group(2) ?? m.group(3) ?? m.group(1);
   }
 
   static String _cleanText(String raw) {

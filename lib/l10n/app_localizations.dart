@@ -107,6 +107,15 @@ class AppLocalizations {
   String get byTime => tr('byTime');
   String get byName => tr('byName');
   String get tapToPreview => tr('tapToPreview');
+  String get select => tr('select');
+  String get cancelSelect => tr('cancelSelect');
+  String get selectAll => tr('selectAll');
+  String get deselectAll => tr('deselectAll');
+  String get selected => tr('selected');
+  String get addToFavorites => tr('addToFavorites');
+  String get removeFromFavorites => tr('removeFromFavorites');
+  String get deleteSelected => tr('deleteSelected');
+  String get deleteSelectedConfirm => tr('deleteSelectedConfirm');
 
   static const List<String> supportedLocales = ['zh', 'en'];
 }
@@ -223,6 +232,15 @@ class AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
     'byTime': '按导入时间',
     'byName': '按书名',
     'tapToPreview': '点击预览',
+    'select': '选择',
+    'cancelSelect': '取消',
+    'selectAll': '全选',
+    'deselectAll': '取消全选',
+    'selected': '已选 %count% 项',
+    'addToFavorites': '加入收藏',
+    'removeFromFavorites': '取消收藏',
+    'deleteSelected': '删除所选',
+    'deleteSelectedConfirm': '确定删除选中的 %count% 本书吗？本地文件与阅读记录将一并删除。',
   };
 
   static const Map<String, String> _en = {
@@ -321,5 +339,14 @@ class AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
     'byTime': 'Import time',
     'byName': 'Title',
     'tapToPreview': 'Tap to preview',
+    'select': 'Select',
+    'cancelSelect': 'Cancel',
+    'selectAll': 'Select all',
+    'deselectAll': 'Deselect all',
+    'selected': '%count% selected',
+    'addToFavorites': 'Add to favorites',
+    'removeFromFavorites': 'Remove from favorites',
+    'deleteSelected': 'Delete selected',
+    'deleteSelectedConfirm': 'Delete the %count% selected books? Local files and reading records will be removed.',
   };
 }

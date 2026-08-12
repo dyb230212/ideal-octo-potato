@@ -39,6 +39,8 @@ class _ReaderPageState extends State<ReaderPage> {
   double _initialPosition = 0;
   double? _pendingScrollOffset;
   bool _paginateInFlight = false;
+  bool _paginateDone = false;
+  int _nextChapter = 0;
 
   int _totalSeconds = 0;
   int _sessionSeconds = 0;
@@ -168,43 +170,66 @@ class _ReaderPageState extends State<ReaderPage> {
     if (_paginateInFlight || _content == null) return;
     _paginateInFlight = true;
     setState(() => _paginating = true);
+    final firstTime = _layout == null;
+    final oldChapter =
+        _pages.isEmpty ? 0 : _pages[_pageIndex].chapterIndex;
+    _layout = layout;
+    _paginateDone = false;
+    _nextChapter = 0;
+    _pages = [];
+    _chapterStartPage = [];
+    setState(() => _pageIndex = 0);
+
     try {
-      final result = await paginateBook(_content!.chapters, layout);
-      if (!mounted) return;
-      final firstTime = _layout == null;
-      final oldChapter =
-          _pages.isEmpty ? 0 : _pages[_pageIndex].chapterIndex;
-      setState(() {
-        _layout = layout;
-        _pages = result.pages;
-        _chapterStartPage = result.chapterStartPage;
-        _paginating = false;
-        if (_pages.isEmpty) {
-          _pageIndex = 0;
-        } else if (firstTime) {
-          _pageIndex = ((_initialPosition * (_pages.length - 1)).round())
-              .clamp(0, _pages.length - 1);
-        } else {
-          _pageIndex = _restoreIndex(oldChapter, result);
-        }
-        _pageController?.dispose();
-        _pageController = PageController(initialPage: _pageIndex);
-      });
-      if (firstTime && _pendingScrollOffset == null && _initialPosition > 0) {
-        _pendingScrollOffset = _initialPosition * _pageHeight;
+      while (!_paginateDone && mounted) {
+        final batch = await paginateBatch(
+          _content!.chapters,
+          layout,
+          startChapter: _nextChapter,
+          chapterStartOffset: _pages.length,
+        );
+        if (!mounted) return;
+        final wasEmpty = _pages.isEmpty;
+        setState(() {
+          _pages = [..._pages, ...batch.pages];
+          _chapterStartPage = [..._chapterStartPage, ...batch.chapterStartPage];
+          _nextChapter = batch.nextChapter;
+          _paginateDone = batch.done;
+          if (wasEmpty && _pages.isNotEmpty) _pageIndex = 0;
+        });
+        await Future<void>.delayed(Duration.zero);
       }
-      _restoreScroll();
+      if (!mounted) return;
+      _finalizePagination(firstTime, oldChapter);
     } finally {
       _paginateInFlight = false;
     }
   }
 
-  int _restoreIndex(int chapter, PaginationResult result) {
-    if (result.pages.isEmpty) return 0;
-    if (chapter >= result.chapterStartPage.length) {
-      return result.pages.length - 1;
+  void _finalizePagination(bool firstTime, int oldChapter) {
+    if (_pages.isEmpty) return;
+    final newIndex = firstTime
+        ? ((_initialPosition * (_pages.length - 1)).round())
+            .clamp(0, _pages.length - 1)
+        : _restoreIndex(oldChapter);
+    _pageController?.dispose();
+    _pageController = PageController(initialPage: newIndex);
+    setState(() {
+      _pageIndex = newIndex;
+      _paginating = false;
+    });
+    if (firstTime && _pendingScrollOffset == null && _initialPosition > 0) {
+      _pendingScrollOffset = _initialPosition * _pageHeight * _pages.length;
     }
-    return result.chapterStartPage[chapter].clamp(0, result.pages.length - 1);
+    _restoreScroll();
+  }
+
+  int _restoreIndex(int chapter) {
+    if (_pages.isEmpty) return 0;
+    if (chapter >= _chapterStartPage.length) {
+      return _pages.length - 1;
+    }
+    return _chapterStartPage[chapter].clamp(0, _pages.length - 1);
   }
 
   double get _pageHeight => _lastSize?.height ?? 0;

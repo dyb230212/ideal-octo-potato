@@ -83,6 +83,70 @@ void main() {
     expect(imageBlock, hasLength(1));
     expect(blocks.indexOf(imageBlock.first), greaterThan(0));
   });
+
+  test('SVG image tag parsed as image block', () async {
+    final chapters = [
+      BookChapter(
+        title: 'svg图',
+        html:
+            '<p>图前</p><svg><image xlink:href="local:///tmp/sv.png" width="100" height="50"/></svg><p>图后</p>',
+      ),
+    ];
+    final result = await paginateBook(chapters, layout);
+
+    final blocks = result.pages.first.blocks;
+    final imageBlock = blocks.where((b) => b.type == ContentBlockType.image);
+    expect(imageBlock, hasLength(1));
+    expect(imageBlock.first.text, 'local:///tmp/sv.png');
+  });
+
+  test('uppercase IMG with src after other attrs parsed', () async {
+    final chapters = [
+      BookChapter(
+        title: '大写',
+        html:
+            '<p>前</p><IMG width="100" src="local:///tmp/up.png" height="50"><p>后</p>',
+      ),
+    ];
+    final result = await paginateBook(chapters, layout);
+
+    final blocks = result.pages.first.blocks;
+    final imageBlock = blocks.where((b) => b.type == ContentBlockType.image);
+    expect(imageBlock, hasLength(1));
+    expect(imageBlock.first.imagePath, '/tmp/up.png');
+  });
+
+  test('streaming pagination batches cover all chapters', () async {
+    final chapters = [
+      chapter('一', longText(1500)),
+      chapter('二', longText(1500)),
+      chapter('三', longText(1500)),
+    ];
+    final allPages = <BookPage>[];
+    final chapterStart = <int>[];
+    var next = 0;
+    var done = false;
+    while (!done) {
+      final batch = await paginateBatch(
+        chapters,
+        layout,
+        startChapter: next,
+        chapterStartOffset: allPages.length,
+        batchSize: 1,
+      );
+      allPages.addAll(batch.pages);
+      chapterStart.addAll(batch.chapterStartPage);
+      next = batch.nextChapter;
+      done = batch.done;
+    }
+
+    expect(chapterStart.length, 3);
+    expect(allPages.last.chapterIndex, 2);
+    expect(chapterStart.first, 0);
+    for (var ci = 0; ci < chapterStart.length; ci++) {
+      expect(allPages[chapterStart[ci]].chapterIndex, ci);
+    }
+  });
 }
 
 class TextPainterTest {
