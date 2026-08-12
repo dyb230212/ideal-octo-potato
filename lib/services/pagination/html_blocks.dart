@@ -9,13 +9,26 @@ import '../../models/models.dart';
 /// 将章节 HTML 解析为可分页的内容块序列，图片顺序与文本保持一致。
 class HtmlBlockParser {
   static const _blockTags = {
-    'p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-    'li', 'blockquote', 'section', 'article',
+    'p',
+    'div',
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'h5',
+    'h6',
+    'li',
+    'blockquote',
+    'section',
+    'article',
   };
 
   /// [cacheDir]：EPUB 图片落盘目录（图片 src 已重写为 local://path）。
   final String cacheDir;
   final Map<String, Uint8List> images;
+
+  /// 已解析过的图片宽高比缓存（key 为图片路径/名称），避免重复解码。
+  static final Map<String, double> _aspectCache = {};
 
   const HtmlBlockParser({this.cacheDir = '', this.images = const {}});
 
@@ -28,17 +41,21 @@ class HtmlBlockParser {
     void flush() {
       var text = _cleanText(buffer.toString());
       if (text.isNotEmpty) {
-        blocks.add(ContentBlock(
-          type: pendingType,
-          text: text,
-          headingLevel: headingLevel,
-        ));
+        blocks.add(
+          ContentBlock(
+            type: pendingType,
+            text: text,
+            headingLevel: headingLevel,
+          ),
+        );
       }
       buffer.clear();
     }
 
-    final tagPattern =
-        RegExp(r'<(/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>', caseSensitive: false);
+    final tagPattern = RegExp(
+      r'<(/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>',
+      caseSensitive: false,
+    );
     var pos = 0;
     for (final m in tagPattern.allMatches(html)) {
       if (m.start > pos) buffer.write(html.substring(pos, m.start));
@@ -57,7 +74,8 @@ class HtmlBlockParser {
       } else if (tag == 'image' && !isClose) {
         // SVG <image> 标签：href / xlink:href 优先，其次 src。
         flush();
-        final src = _attrValue(attrs, 'href') ??
+        final src =
+            _attrValue(attrs, 'href') ??
             _attrValue(attrs, 'xlink:href') ??
             _attrValue(attrs, 'src');
         if (src != null) {
@@ -92,7 +110,10 @@ class HtmlBlockParser {
   }
 
   static ContentBlock? _makeImageBlock(
-      String src, String cacheDir, Map<String, Uint8List> images) {
+    String src,
+    String cacheDir,
+    Map<String, Uint8List> images,
+  ) {
     String? path;
     if (src.startsWith('local://')) {
       path = src.substring('local://'.length);
@@ -115,24 +136,31 @@ class HtmlBlockParser {
     }
 
     double? aspect;
-    if (path != null && File(path).existsSync()) {
-      try {
-        final decoded = img.decodeImage(File(path).readAsBytesSync());
-        if (decoded != null && decoded.height > 0) {
-          aspect = decoded.width / decoded.height;
-        }
-      } catch (_) {}
-    }
-    if (aspect == null) {
-      final bytes = _imageBytesFor(src, images);
-      if (bytes != null) {
+    final cacheKey = '$cacheDir|$path|$src';
+    final cached = _aspectCache[cacheKey];
+    if (cached != null) {
+      aspect = cached;
+    } else {
+      if (path != null && File(path).existsSync()) {
         try {
-          final decoded = img.decodeImage(bytes);
+          final decoded = img.decodeImage(File(path).readAsBytesSync());
           if (decoded != null && decoded.height > 0) {
             aspect = decoded.width / decoded.height;
           }
         } catch (_) {}
       }
+      if (aspect == null) {
+        final bytes = _imageBytesFor(src, images);
+        if (bytes != null) {
+          try {
+            final decoded = img.decodeImage(bytes);
+            if (decoded != null && decoded.height > 0) {
+              aspect = decoded.width / decoded.height;
+            }
+          } catch (_) {}
+        }
+      }
+      if (aspect != null) _aspectCache[cacheKey] = aspect;
     }
 
     return ContentBlock(
@@ -144,8 +172,7 @@ class HtmlBlockParser {
   }
 
   /// 从 images 映射中查找 [src] 对应的字节：先精确匹配，再按 basename 匹配。
-  static Uint8List? _imageBytesFor(
-      String src, Map<String, Uint8List> images) {
+  static Uint8List? _imageBytesFor(String src, Map<String, Uint8List> images) {
     if (images.isEmpty) return null;
     final direct = images[src];
     if (direct != null) return direct;

@@ -76,8 +76,12 @@ Future<PaginationResult> paginateBook(
   final chapterStart = <int>[];
   var start = 0;
   while (start < chapters.length) {
-    final batch = await paginateBatch(chapters, layout,
-        startChapter: start, chapterStartOffset: allPages.length);
+    final batch = await paginateBatch(
+      chapters,
+      layout,
+      startChapter: start,
+      chapterStartOffset: allPages.length,
+    );
     allPages.addAll(batch.pages);
     chapterStart.addAll(batch.chapterStartPage);
     start = batch.nextChapter;
@@ -85,10 +89,14 @@ Future<PaginationResult> paginateBook(
     await Future<void>.delayed(Duration.zero);
   }
   if (allPages.isEmpty) {
-    allPages.add(BookPage(
-      chapterIndex: 0,
-      blocks: const [ContentBlock(type: ContentBlockType.paragraph, text: '')],
-    ));
+    allPages.add(
+      BookPage(
+        chapterIndex: 0,
+        blocks: const [
+          ContentBlock(type: ContentBlockType.paragraph, text: ''),
+        ],
+      ),
+    );
     chapterStart.add(0);
   }
   return PaginationResult(pages: allPages, chapterStartPage: chapterStart);
@@ -135,10 +143,14 @@ Future<PaginationBatch> paginateBatch(
     pages.addAll(await _paginateChapter(ci, blocks, layout));
   }
   if (end >= chapters.length && pages.isEmpty) {
-    pages.add(BookPage(
-      chapterIndex: 0,
-      blocks: const [ContentBlock(type: ContentBlockType.paragraph, text: '')],
-    ));
+    pages.add(
+      BookPage(
+        chapterIndex: 0,
+        blocks: const [
+          ContentBlock(type: ContentBlockType.paragraph, text: ''),
+        ],
+      ),
+    );
     chapterStart.add(chapterStartOffset);
   }
   return PaginationBatch(
@@ -151,7 +163,10 @@ Future<PaginationBatch> paginateBatch(
 
 /// 分页一章，每产生一页让出一次事件循环，保证大章节不长时间阻塞 UI。
 Future<List<BookPage>> _paginateChapter(
-    int chapterIndex, List<ContentBlock> blocks, PageLayout layout) async {
+  int chapterIndex,
+  List<ContentBlock> blocks,
+  PageLayout layout,
+) async {
   final pages = <BookPage>[];
   var current = <ContentBlock>[];
   var used = 0.0;
@@ -215,6 +230,10 @@ double _measureHeight(String text, TextStyle style, double width) {
 }
 
 /// 返回 [text] 在高度 [height] 内能容纳的最大字符数。
+///
+/// 先用全文 layout 一次，通过 [getPositionForOffset] 精确定位高度边界处的
+/// 字符偏移，再在其邻域做指数探测 + 二分微调，避免每次从 0 开始二分
+/// （大段文本会触发多次全文 layout，是大书分页慢的主因）。
 int _measureFit(String text, TextStyle style, double width, double height) {
   if (text.isEmpty || height <= 0) return 0;
   final tp = _painter(text, style, width);
@@ -222,10 +241,38 @@ int _measureFit(String text, TextStyle style, double width, double height) {
 
   final pos = tp
       .getPositionForOffset(Offset(width * 0.99, height))
-      .offset;
+      .offset
+      .clamp(0, text.length);
+  if (pos <= 0) {
+    // 首字符处已溢出，无法容纳任何字符。
+    return 0;
+  }
+
+  if (_measureHeight(text.substring(0, pos), style, width) <= height) {
+    // 边界处未溢出：指数步进找上界，再二分。
+    var hi = pos;
+    var step = 1;
+    while (hi + step <= text.length &&
+        _measureHeight(text.substring(0, hi + step), style, width) <= height) {
+      hi += step;
+      step *= 2;
+    }
+    var lo = hi;
+    var top = (hi + step) > text.length ? text.length : hi + step;
+    while (lo < top) {
+      final mid = (lo + top + 1) ~/ 2;
+      if (_measureHeight(text.substring(0, mid), style, width) <= height) {
+        lo = mid;
+      } else {
+        top = mid - 1;
+      }
+    }
+    return lo;
+  }
+
+  // 边界处已溢出：向下二分至 fit。
   var lo = 0;
-  var hi = pos < text.length ? pos : text.length;
-  if (hi <= 0) return 0;
+  var hi = pos;
   while (lo < hi) {
     final mid = (lo + hi + 1) ~/ 2;
     if (_measureHeight(text.substring(0, mid), style, width) <= height) {
