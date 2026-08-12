@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:pdfx/pdfx.dart';
 
@@ -24,10 +23,8 @@ class ReaderPage extends StatefulWidget {
   State<ReaderPage> createState() => _ReaderPageState();
 }
 
-class _ReaderPageState extends State<ReaderPage>
-    with SingleTickerProviderStateMixin {
+class _ReaderPageState extends State<ReaderPage> {
   final _settings = AppSettingsService.instance;
-  final _battery = Battery();
 
   BookContent? _content;
   bool _loading = true;
@@ -46,11 +43,7 @@ class _ReaderPageState extends State<ReaderPage>
   int _totalSeconds = 0;
   int _sessionSeconds = 0;
   Timer? _timer;
-  Timer? _batteryTimer;
   DateTime _lastSave = DateTime.now();
-
-  String _clock = '';
-  int? _batteryLevel;
 
   bool _controlsVisible = false;
 
@@ -60,18 +53,9 @@ class _ReaderPageState extends State<ReaderPage>
   double _pdfProgress = 0;
   int _pdfPages = 0;
 
-  AnimationController? _turnController;
-  int? _turnTarget;
-
   bool get _isPdf => widget.book.format == BookFormat.pdf;
   PageTurnMode get _mode => _settings.turnMode;
   bool get _isScrollMode => !_isPdf && _mode == PageTurnMode.scroll;
-  bool get _isVerticalMode => !_isPdf && _mode == PageTurnMode.vertical;
-  bool get _isAnimatedTurn =>
-      !_isPdf &&
-      (_mode == PageTurnMode.curl ||
-          _mode == PageTurnMode.cover ||
-          _mode == PageTurnMode.none);
 
   @override
   void initState() {
@@ -97,14 +81,10 @@ class _ReaderPageState extends State<ReaderPage>
           _content = content;
           _loading = false;
         });
-        _turnController = AnimationController(
-            vsync: this, duration: const Duration(milliseconds: 380));
         _scrollController = ScrollController();
         _scrollController!.addListener(_onScroll);
       }
       _startTimer();
-      _startClock();
-      _loadBattery();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -199,7 +179,6 @@ class _ReaderPageState extends State<ReaderPage>
         _pages = result.pages;
         _chapterStartPage = result.chapterStartPage;
         _paginating = false;
-        _turnTarget = null;
         if (_pages.isEmpty) {
           _pageIndex = 0;
         } else if (firstTime) {
@@ -248,43 +227,13 @@ class _ReaderPageState extends State<ReaderPage>
   void dispose() {
     _settings.removeListener(_onSettingsChanged);
     _timer?.cancel();
-    _batteryTimer?.cancel();
     _saveProgress();
     _pageController?.dispose();
     _scrollController?.dispose();
-    _turnController?.dispose();
     super.dispose();
   }
 
   // ---------- 状态栏 ----------
-
-  void _startClock() {
-    _updateClock();
-    Timer.periodic(const Duration(seconds: 10), (_) {
-      if (mounted) _updateClock();
-    });
-  }
-
-  void _updateClock() {
-    final now = DateTime.now();
-    String two(int v) => v.toString().padLeft(2, '0');
-    _clock = '${two(now.hour)}:${two(now.minute)}';
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _loadBattery() async {
-    try {
-      final level = await _battery.batteryLevel;
-      if (mounted) setState(() => _batteryLevel = level);
-    } catch (_) {}
-    _batteryTimer =
-        Timer.periodic(const Duration(seconds: 60), (_) async {
-      try {
-        final level = await _battery.batteryLevel;
-        if (mounted) setState(() => _batteryLevel = level);
-      } catch (_) {}
-    });
-  }
 
   void _startTimer() {
     _timer = Timer.periodic(const Duration(seconds: 1), (_) async {
@@ -344,7 +293,7 @@ class _ReaderPageState extends State<ReaderPage>
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
-    } else if (_mode == PageTurnMode.slide || _mode == PageTurnMode.vertical) {
+    } else {
       if (_pageController?.hasClients == true) {
         _pageController!.animateToPage(
           index,
@@ -354,30 +303,7 @@ class _ReaderPageState extends State<ReaderPage>
       } else {
         setState(() => _pageIndex = index);
       }
-    } else {
-      _turnToPage(index);
     }
-  }
-
-  void _turnToPage(int target) {
-    if (_pages.isEmpty) return;
-    target = target.clamp(0, _pages.length - 1);
-    if (target == _pageIndex) return;
-    if (_mode == PageTurnMode.none) {
-      setState(() => _pageIndex = target);
-      _saveProgress();
-      return;
-    }
-    if (_turnController?.isAnimating == true) return;
-    setState(() => _turnTarget = target);
-    _turnController!.forward(from: 0).whenComplete(() {
-      if (!mounted) return;
-      setState(() {
-        _pageIndex = target;
-        _turnTarget = null;
-      });
-      _saveProgress();
-    });
   }
 
   void _hideControls() => setState(() => _controlsVisible = false);
@@ -416,43 +342,14 @@ class _ReaderPageState extends State<ReaderPage>
 
   Widget _buildStatusBar(Color textColor) {
     return Positioned(
-      top: 0,
-      left: 0,
-      right: 0,
+      right: 16,
+      bottom: 8,
       child: IgnorePointer(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(_clock, style: TextStyle(fontSize: 12, color: textColor)),
-              Text(
-                _isPdf
-                    ? '${_pdfProgress == 0 ? 1 : ((_pdfProgress * _pdfPages).round()).clamp(1, _pdfPages)} / $_pdfPages'
-                    : '${_pages.isEmpty ? 1 : _pageIndex + 1} / ${_pages.isEmpty ? 1 : _pages.length}',
-                style: TextStyle(fontSize: 12, color: textColor),
-              ),
-              if (_batteryLevel != null)
-                Row(
-                  children: [
-                    Icon(
-                      _batteryLevel! > 80
-                          ? Icons.battery_full
-                          : _batteryLevel! > 50
-                              ? Icons.battery_5_bar
-                              : _batteryLevel! > 20
-                                  ? Icons.battery_3_bar
-                                  : Icons.battery_1_bar,
-                      size: 14,
-                      color: textColor,
-                    ),
-                    const SizedBox(width: 2),
-                    Text('$_batteryLevel%',
-                        style: TextStyle(fontSize: 12, color: textColor)),
-                  ],
-                ),
-            ],
-          ),
+        child: Text(
+          _isPdf
+              ? '${_pdfProgress == 0 ? 1 : ((_pdfProgress * _pdfPages).round()).clamp(1, _pdfPages)} / $_pdfPages'
+              : '${_pages.isEmpty ? 1 : _pageIndex + 1} / ${_pages.isEmpty ? 1 : _pages.length}',
+          style: TextStyle(fontSize: 12, color: textColor),
         ),
       ),
     );
@@ -487,8 +384,6 @@ class _ReaderPageState extends State<ReaderPage>
       return const Center(child: Text('No content'));
     }
     if (_isScrollMode) return _buildScrollList();
-    if (_isVerticalMode) return _buildPageView(vertical: true);
-    if (_isAnimatedTurn) return _buildTurnContainer();
     return _buildPageView();
   }
 
@@ -570,12 +465,16 @@ class _ReaderPageState extends State<ReaderPage>
   // ---------- 滚动模式 ----------
 
   Widget _buildScrollList() {
-    return ListView.builder(
-      controller: _scrollController,
-      padding: EdgeInsets.zero,
-      itemCount: _pages.length,
-      itemExtent: _pageHeight,
-      itemBuilder: (context, index) => _buildPage(index),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _toggleControls,
+      child: ListView.builder(
+        controller: _scrollController,
+        padding: EdgeInsets.zero,
+        itemCount: _pages.length,
+        itemExtent: _pageHeight,
+        itemBuilder: (context, index) => _buildPage(index),
+      ),
     );
   }
 
@@ -593,80 +492,19 @@ class _ReaderPageState extends State<ReaderPage>
 
   // ---------- PageView 模式 ----------
 
-  Widget _buildPageView({bool vertical = false}) {
-    return PageView.builder(
-      controller: _pageController,
-      scrollDirection: vertical ? Axis.vertical : Axis.horizontal,
-      itemCount: _pages.length,
-      onPageChanged: (index) {
-        _pageIndex = index;
-        _saveProgress();
-      },
-      itemBuilder: (context, index) => _buildPage(index),
-    );
-  }
-
-  // ---------- 动画模式（curl/cover/none） ----------
-
-  Widget _buildTurnContainer() {
+  Widget _buildPageView() {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _toggleControls,
-      onHorizontalDragEnd: (details) {
-        final v = details.primaryVelocity ?? 0;
-        if (v.abs() < 80) return;
-        _turnToPage(v < 0 ? _pageIndex + 1 : _pageIndex - 1);
-      },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          _buildPage(_pageIndex),
-          if (_turnTarget != null)
-            AnimatedBuilder(
-              animation: _turnController!,
-              builder: (context, _) => _buildTurnLayer(),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTurnLayer() {
-    final target = _turnTarget!;
-    final mode = _mode;
-    final bg = Color(_settings.readerSettings.backgroundColor);
-    final targetPage = _buildPage(target);
-    if (mode == PageTurnMode.none) return targetPage;
-    final t = Curves.easeOutCubic.transform(_turnController!.value);
-    final width = _lastSize?.width ?? 0;
-    if (mode == PageTurnMode.cover) {
-      return ClipRect(
-        child: Container(
-          color: bg,
-          child: Transform.translate(
-            offset: Offset((1 - t) * width, 0),
-            child: targetPage,
-          ),
-        ),
-      );
-    }
-    return Transform.translate(
-      offset: Offset((1 - t) * width * 0.96, (1 - t) * 6),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: bg,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.3 * (1 - t)),
-              blurRadius: 18 * (1 - t) + 4,
-              offset: Offset(-8 * (1 - t), 2 * (1 - t)),
-            ),
-          ],
-        ),
-        child: Transform.rotate(
-          angle: (1 - t) * -0.05,
-          child: ClipRect(child: targetPage),
-        ),
+      child: PageView.builder(
+        controller: _pageController,
+        scrollDirection: Axis.horizontal,
+        itemCount: _pages.length,
+        onPageChanged: (index) {
+          if (mounted) setState(() => _pageIndex = index);
+          _saveProgress();
+        },
+        itemBuilder: (context, index) => _buildPage(index),
       ),
     );
   }

@@ -8,12 +8,8 @@ class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
   String _turnModeLabel(AppLocalizations l10n, PageTurnMode m) => switch (m) {
-        PageTurnMode.curl => l10n.curlMode,
-        PageTurnMode.cover => l10n.coverMode,
         PageTurnMode.slide => l10n.slideMode,
-        PageTurnMode.vertical => l10n.verticalMode,
         PageTurnMode.scroll => l10n.scrollMode,
-        PageTurnMode.none => l10n.noneMode,
       };
 
   @override

@@ -60,12 +60,8 @@ class AppLocalizations {
   String get chinese => tr('chinese');
   String get english => tr('english');
   String get pageTurnMode => tr('pageTurnMode');
-  String get curlMode => tr('curlMode');
-  String get coverMode => tr('coverMode');
   String get slideMode => tr('slideMode');
-  String get verticalMode => tr('verticalMode');
   String get scrollMode => tr('scrollMode');
-  String get noneMode => tr('noneMode');
   String get statusBar => tr('statusBar');
   String get statusBarHint => tr('statusBarHint');
   String get white => tr('white');
@@ -180,14 +176,10 @@ class AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
     'chinese': '中文',
     'english': 'English',
     'pageTurnMode': '翻页模式',
-    'curlMode': '仿真',
-    'coverMode': '覆盖',
     'slideMode': '平移',
-    'verticalMode': '上下',
     'scrollMode': '滚动',
-    'noneMode': '无动画',
-    'statusBar': '状态栏',
-    'statusBarHint': '显示时间、电量与页码',
+    'statusBar': '页码显示',
+    'statusBarHint': '在右下角显示已读/全部页码',
     'white': '纯白',
     'sepia': '米黄',
     'green': '护眼绿',
@@ -282,14 +274,10 @@ class AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
     'chinese': '中文',
     'english': 'English',
     'pageTurnMode': 'Page turn mode',
-    'curlMode': 'Curl',
-    'coverMode': 'Cover',
     'slideMode': 'Slide',
-    'verticalMode': 'Vertical',
     'scrollMode': 'Scroll',
-    'noneMode': 'No animation',
-    'statusBar': 'Status bar',
-    'statusBarHint': 'Show time, battery and page count',
+    'statusBar': 'Page indicator',
+    'statusBarHint': 'Show current/total page at bottom right',
     'white': 'White',
     'sepia': 'Sepia',
     'green': 'Eye-care',

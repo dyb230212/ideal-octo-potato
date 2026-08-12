@@ -6,16 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum AppThemeMode { system, light, dark }
 
-enum PageTurnMode { curl, cover, slide, vertical, scroll, none }
+enum PageTurnMode { slide, scroll }
 
 extension PageTurnModeX on PageTurnMode {
   String get labelKey => switch (this) {
-        PageTurnMode.curl => 'curlMode',
-        PageTurnMode.cover => 'coverMode',
         PageTurnMode.slide => 'slideMode',
-        PageTurnMode.vertical => 'verticalMode',
         PageTurnMode.scroll => 'scrollMode',
-        PageTurnMode.none => 'noneMode',
       };
 }
 
